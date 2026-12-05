@@ -1,0 +1,126 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Duty Roster Finder</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; font-family: Arial, sans-serif; }
+  body { min-height: 100vh; background: linear-gradient(135deg, #0f172a, #1e3a8a, #2563eb); display: flex; justify-content: center; padding: 20px 12px; }
+  .box { background: #fff; width: 100%; max-width: 480px; padding: 22px 18px; border-radius: 20px; box-shadow: 0 20px 40px rgba(0,0,0,0.3); text-align: center; }
+  h1 { color: #0f172a; font-size: 24px; margin-bottom: 4px; }
+  p.sub { color: #64748b; font-size: 13px; margin-bottom: 16px; }
+  .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; background: #f1f5f9; padding: 12px; border-radius: 14px; margin-bottom: 12px; text-align: left; }
+  label { display: block; font-size: 11px; font-weight: bold; color: #475569; margin-bottom: 4px; }
+  input, select { width: 100%; padding: 10px; border: 2px solid #94a3b8; border-radius: 10px; font-size: 14px; font-weight: bold; background: #fff; }
+  .btns { display: flex; justify-content: center; gap: 6px; margin-bottom: 16px; flex-wrap: wrap; }
+  button { background: #eff6ff; color: #1d4ed8; border: 1px solid #bfdbfe; padding: 6px 12px; border-radius: 20px; font-size: 12px; font-weight: bold; cursor: pointer; }
+  button:hover { background: #2563eb; color: #fff; }
+  .banner { background: #1e293b; color: #fff; padding: 10px; border-radius: 10px; font-weight: bold; margin-bottom: 12px; }
+  .card { padding: 14px; border-radius: 15px; margin-bottom: 12px; text-align: left; }
+  .morning { background: #fef3c7; border: 2px solid #f59e0b; }
+  .evening { background: #ffe4e6; border: 2px solid #f43f5e; }
+  .night { background: #1e1b4b; border: 2px solid #6366f1; color: #fff; }
+  .roster { background: #d1fae5; border: 2px solid #10b981; }
+  .head { display: flex; justify-content: space-between; margin-bottom: 8px; font-weight: bold; font-size: 13px; gap: 6px; flex-wrap: wrap; }
+  .row { background: #fff; color: #1e293b; padding: 8px 12px; border-radius: 8px; margin-bottom: 6px; display: flex; justify-content: space-between; font-weight: bold; font-size: 14px; }
+  .night .row { background: rgba(255,255,255,0.15); color: #fff; }
+  .tag { background: #e2e8f0; color: #0f172a; padding: 2px 8px; border-radius: 6px; font-size: 11px; }
+</style>
+
+<link rel="manifest" href="./manifest.webmanifest">
+<meta name="theme-color" content="#1e3a8a">
+<link rel="apple-touch-icon" href="./icon-192.png">
+<script>
+if ("serviceWorker" in navigator) {
+  window.addEventListener("load", () => {
+    navigator.serviceWorker.register("./service-worker.js").catch((err) => {
+      console.error("Service worker registration failed:", err);
+    });
+  });
+}
+</script>
+
+</head>
+<body>
+<div class="box">
+  <h1>Duty Roster Finder</h1>
+  <p class="sub">Select Date & Shift</p>
+  <div class="grid">
+    <div><label>1. DATE</label><input type="date" id="d" onchange="run()"></div>
+    <div><label>2. SHIFT</label>
+      <select id="s" onchange="run()">
+        <option value="all">All Shifts</option>
+        <option value="morning">Morning (08:00 - 16:00)</option>
+        <option value="evening">Evening (16:00 - 24:00)</option>
+        <option value="night">Night (00:00 - 08:00)</option>
+      </select>
+    </div>
+  </div>
+  <div class="btns">
+    <button onclick="setOff(0)">Today</button>
+    <button onclick="setOff(1)">Tomorrow</button>
+    <button onclick="setDt('2026-12-07')">7 Dec</button>
+    <button onclick="setDt('2026-12-09')">9 Dec</button>
+  </div>
+  <div id="out"></div>
+</div>
+<script>
+const days=["Sunday","Monday","Tuesday","Wednesday","Thursday","Friday","Saturday"];
+const months=["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"];
+const teams=[
+  [{n:"Manoj Avtegar",r:"MCM"},{n:"Amol",r:"Asst."},{n:"Santosh",r:"Asst."}],
+  [{n:"Manish Kumar",r:"ESM"},{n:"Dalvi",r:"Asst."},{n:"Nilesh",r:"Asst."}],
+  [{n:"Chandrashekhar",r:"MCM"},{n:"Navin Mhatre",r:"Asst."},{n:"Arbind Mishra",r:"Asst."}]
+];
+const roster=[{n:"Naresh Kumar",r:"ESM"},{n:"Nand Bihari Meena",r:"ESM"}];
+const base=new Date(2026,11,2);
+
+function setOff(x){const t=new Date();t.setDate(t.getDate()+x);document.getElementById("d").value=t.toISOString().split("T")[0];run();}
+function setDt(v){document.getElementById("d").value=v;run();}
+function card(cls,title,tm,list){
+  return `<div class="card ${cls}"><div class="head"><span>${title}</span><span>${tm}</span></div>`+
+  list.map(x=>`<div class="row"><span>${x.n}</span><span class="tag">${x.r}</span></div>`).join("")+`</div>`;
+}
+
+function run(){
+  const v=document.getElementById("d").value, sh=document.getElementById("s").value;
+  if(!v)return;
+  const [y,m,d]=v.split("-").map(Number);
+  const dt=new Date(y,m-1,d), dow=dt.getDay();
+  let h=`<div class="banner">${days[dow]}, ${d} ${months[m-1]} ${y}</div>`;
+
+  const daysSinceWed=(dow+4)%7;
+  const w=new Date(dt); w.setDate(dt.getDate()-daysSinceWed);
+  const idx=((Math.round((w-base)/604800000)%3)+3)%3;
+
+  const curM = teams[idx%3];
+  const curE = teams[(idx+1)%3];
+  const curN = teams[(idx+2)%3];
+
+  let morningHTML="", eveningHTML="", nightHTML="";
+
+  if(dow===1){
+    morningHTML = card("roster","MORNING (ROSTER PERIOD)","08:00 - 16:00",roster);
+    eveningHTML = card("evening","EVENING SHIFT","16:00 - 24:00",curE);
+    nightHTML   = card("night","NIGHT SHIFT","00:00 - 08:00",curN);
+  } else if(dow===2){
+    morningHTML = card("roster","MORNING (ROSTER PERIOD)","08:00 - 16:00",roster);
+    eveningHTML = card("evening","EVENING SHIFT","16:00 - 24:00",curN);
+    nightHTML   = card("night","NIGHT SHIFT","00:00 - 08:00",curM);
+  } else {
+    morningHTML = card("morning","MORNING SHIFT","08:00 - 16:00",curM);
+    eveningHTML = card("evening","EVENING SHIFT","16:00 - 24:00",curE);
+    nightHTML   = card("night","NIGHT SHIFT","00:00 - 08:00",curN);
+  }
+
+  if(sh==="all"||sh==="morning") h+=morningHTML;
+  if(sh==="all"||sh==="evening") h+=eveningHTML;
+  if(sh==="all"||sh==="night") h+=nightHTML;
+
+  document.getElementById("out").innerHTML=h;
+}
+window.onload=()=>setOff(0);
+</script>
+</body>
+</html>
